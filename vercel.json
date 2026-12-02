@@ -2,19 +2,130 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/testimonials", "destination": "/", "permanent": true },
-    { "source": "/testimonials.html", "destination": "/", "permanent": true },
-    { "source": "/magic-funnel-storyboard", "destination": "/", "permanent": true },
-    { "source": "/magic-funnel-storyboard.html", "destination": "/", "permanent": true },
-    { "source": "/section-image-prompts", "destination": "/", "permanent": true },
-    { "source": "/section-image-prompts.html", "destination": "/", "permanent": true },
-    { "source": "/grok-image-prompts", "destination": "/", "permanent": true },
-    { "source": "/grok-image-prompts.html", "destination": "/", "permanent": true },
-    { "source": "/glassperts-omnix-storyboard", "destination": "/", "permanent": true },
-    { "source": "/glassperts-omnix-storyboard.html", "destination": "/", "permanent": true }
+    {
+      "source": "/testimonials",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/testimonials.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/magic-funnel-storyboard",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/magic-funnel-storyboard.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/section-image-prompts",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/section-image-prompts.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/grok-image-prompts",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/grok-image-prompts.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/glassperts-omnix-storyboard",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/glassperts-omnix-storyboard.html",
+      "destination": "/",
+      "permanent": true
+    }
   ],
   "rewrites": [
-    { "source": "/start", "destination": "/start.html" },
-    { "source": "/intake", "destination": "/intake.html" }
+    {
+      "source": "/start",
+      "destination": "/start.html"
+    },
+    {
+      "source": "/intake",
+      "destination": "/intake.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/api/admin-page"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/admin/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/api/admin/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
   ]
 }
