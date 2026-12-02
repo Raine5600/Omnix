@@ -3,7 +3,7 @@
  * Build the ADMIN_PASSWORD_HASH secret for the Omnix admin login.
  *
  * Do not pass the password as an argument (it would show up in the process list).
- * Do not commit the hash. Paste it only into the Cloudflare secret.
+ * Do not commit the hash. Paste it only into the Vercel environment variable ADMIN_PASSWORD_HASH.
  *
  *   read -s ADMIN_PASSWORD
  *   export ADMIN_PASSWORD
@@ -15,12 +15,10 @@
  *
  * Optional: PBKDF2_ITERATIONS (default 100000, minimum 10000).
  * The printed line looks like: pbkdf2$iterations$salt_b64$hash_b64
- * Cloudflare Pages free plan has a short CPU limit. Login is rare, so 100000
- * usually fits. If sign-in returns "Worker exceeded resource limits", run this
- * again with PBKDF2_ITERATIONS=20000 and replace the secret.
+ * 100000 is fine on Vercel.
  */
 
-import { hashPassword } from "../functions/_lib/password.mjs";
+import { hashPassword } from "../api/_lib/password.mjs";
 
 if (process.argv.length > 2) {
   console.error("Do not pass the password as an argument. Set ADMIN_PASSWORD or pipe it on stdin.");

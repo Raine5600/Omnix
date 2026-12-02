@@ -36,9 +36,9 @@ await check("clean url and old redirect", async () => {
   const start = await fetch(base + "/start", { redirect: "manual" });
   assert.equal(start.status, 200);
   const slash = await fetch(base + "/start/", { redirect: "manual" });
-  assert.equal(slash.status, 301);
+  assert.equal(slash.status, 308);
   const old = await fetch(base + "/testimonials", { redirect: "manual" });
-  assert.equal(old.status, 301);
+  assert.equal(old.status, 308);
 });
 
 await check("checkout refuses other products and does not charge", async () => {
@@ -96,7 +96,7 @@ await check("admin session, sample data, and refund decision", async () => {
   assert.equal(anon.response.status, 401);
   const login = await send("/api/admin/login", {
     method: "POST",
-    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.11" },
+    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.11" },
     body: JSON.stringify({ email: "raine5600@gmail.com", password }),
   });
   assert.equal(login.response.status, 200);
@@ -164,7 +164,7 @@ await check("admin session, sample data, and refund decision", async () => {
 });
 
 await check("login locks after five failures", async () => {
-  const ip = { "cf-connecting-ip": "203.0.113.50" };
+  const ip = { "x-forwarded-for": "203.0.113.50" };
   for (let i = 0; i < 5; i += 1) {
     const attempt = await send("/api/admin/login", {
       method: "POST",
