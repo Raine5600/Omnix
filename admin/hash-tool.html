@@ -51,15 +51,15 @@
 <body>
   <main>
     <h1>Make the admin password hash</h1>
-    <p class="note">This page does not send your password anywhere. It does not make any network request. The hash is calculated in this browser. Copy the line into the Cloudflare secret named <strong>ADMIN_PASSWORD_HASH</strong>. Do not put the password or the hash in git, email, or a pull request.</p>
+    <p class="note">This page does not send your password anywhere. It does not make any network request. The hash is calculated in this browser. Copy the line into the Vercel environment variable named <strong>ADMIN_PASSWORD_HASH</strong>. Do not put the password or the hash in git, email, or a pull request.</p>
     <label for="password">Password (at least 10 characters)</label>
     <input id="password" type="password" autocomplete="new-password">
     <label for="iterations">Iterations</label>
     <select id="iterations">
-      <option value="20000" selected>20000 — use this on Cloudflare’s free plan</option>
-      <option value="100000">100000 — stronger, may time out on the free plan</option>
+      <option value="100000" selected>100000 — recommended</option>
+      <option value="20000">20000 — faster, weaker; only if sign-in is slow</option>
     </select>
-    <p>The free Pages plan only allows a very short burst of computing on sign-in. 20000 iterations is the one that fits. The number is stored inside the hash, so sign-in uses the same count you pick here.</p>
+    <p>The number is stored inside the hash, so sign-in uses the same count you pick here. Leave it on 100000 unless sign-in feels slow.</p>
     <button type="button" id="go">Create hash</button>
     <p id="error" class="err" role="alert"></p>
     <label for="out">Paste this whole line into ADMIN_PASSWORD_HASH</label>
