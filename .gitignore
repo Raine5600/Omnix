@@ -3,4 +3,6 @@ Thumbs.db
 *.log
 node_modules
 .dev.vars
-.wrangler
+.env
+.env.local
+.vercel
