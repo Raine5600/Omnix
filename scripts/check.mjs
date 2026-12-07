@@ -1,0 +1,142 @@
+// Acceptance checks on the build output (public/). Run: node scripts/build.mjs && node scripts/check.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { BOOKING_URL, CONTACT_URL } = require('../config/offers.js');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const OUT = path.join(ROOT, 'public');
+
+let failures = 0;
+const fail = (msg) => { failures++; console.log('  FAIL ' + msg); };
+const pass = (msg) => console.log('  PASS ' + msg);
+
+function walk(dir, list = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p, list);
+    else list.push(p);
+  }
+  return list;
+}
+const textExt = /\.(html|js|mjs|css|json|txt|xml|svg)$/i;
+const outFiles = walk(OUT).filter((f) => textExt.test(f));
+const pages = outFiles.filter((f) => f.endsWith('.html'));
+const rel = (f) => path.relative(OUT, f);
+
+// (a) $ allowlist
+console.log('(a) $ amounts in build output');
+const allowedCard = new Set(['$297', '$397', '$29/mo']);
+const allowedTerms = new Set(['$297', '$397', '$49', '$29/mo', '$229']);
+const hits = [];
+for (const f of outFiles) {
+  const lines = fs.readFileSync(f, 'utf8').split('\n');
+  let card = null;
+  let inTerms = false;
+  lines.forEach((line, i) => {
+    const m = line.match(/data-offer="([^"]+)"/);
+    if (m) card = m[1];
+    if (/<\/article>/.test(line)) card = null;
+    if (/class="terms-rebuild"/.test(line)) inTerms = true;
+    else if (inTerms && /^<\/div>/.test(line.trim())) inTerms = false;
+    for (const d of line.match(/\$\s?\d[\d,]*(\.\d+)?(\/mo)?/g) || []) {
+      const amount = d.replace(/\s/g, '');
+      let ok = false;
+      if (card === 'website-rebuild' && allowedCard.has(amount)) ok = true;
+      if (inTerms && rel(f) === 'terms.html' && allowedTerms.has(amount)) ok = true;
+      hits.push({ file: rel(f), line: i + 1, amount, where: card ? 'card:' + card : inTerms ? 'terms-rebuild' : 'elsewhere', ok, text: line.trim().slice(0, 140) });
+    }
+  });
+}
+for (const h of hits) console.log(`  ${h.ok ? 'ok  ' : 'BAD '} ${h.file}:${h.line} ${h.amount} [${h.where}] ${h.text}`);
+const bad = hits.filter((h) => !h.ok);
+const banned = hits.filter((h) => ['$350', '$97', '$500', '$197'].includes(h.amount));
+if (bad.length) fail(`${bad.length} disallowed $ hits`); else pass(`${hits.length} $ hits, all inside the Website Rebuild card or the /terms Rebuild section`);
+if (banned.length) fail('$350/$97/$500/$197 present'); else pass('$350, $97, $500, $197 absent');
+for (const f of pages) {
+  const html = fs.readFileSync(f, 'utf8');
+  const head = (html.match(/<head[\s\S]*?<\/head>/i) || [''])[0];
+  if (/\$\s?\d/.test(head)) fail(`${rel(f)} head/meta/OG has a $ amount`);
+  for (const ld of html.match(/<script[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) || []) {
+    if (/\$\s?\d/.test(ld)) fail(`${rel(f)} JSON-LD has a $ amount`);
+  }
+  for (const foot of html.match(/<footer[\s\S]*?<\/footer>/gi) || []) {
+    if (/\$\s?\d/.test(foot)) fail(`${rel(f)} footer has a $ amount`);
+  }
+}
+pass('meta, OG, JSON-LD and footers checked');
+const d229 = hits.filter((h) => h.amount === '$229');
+if (d229.length === 1 && d229[0].file === 'terms.html' && d229[0].where === 'terms-rebuild') pass('$229 appears once, in the /terms Rebuild section');
+else fail('$229 placement: ' + JSON.stringify(d229.map((h) => h.file + ':' + h.line + ' ' + h.where)));
+
+// (b) Stripe links / keys
+console.log('(b) Stripe checkout links and keys');
+const repoFiles = walk(ROOT).filter((f) => textExt.test(f) && !/\/(\.git|node_modules|public)\//.test(f) && !f.endsWith('scripts/check.mjs'));
+let bBad = 0;
+const STRIPE_RE = new RegExp(['checkout\\.stripe\\.com', 'buy\\.stripe\\.com', 'pk_' + 'live', '\\b' + 'sk' + '_'].join('|'), 'g');
+for (const f of [...repoFiles, ...outFiles]) {
+  const s = fs.readFileSync(f, 'utf8');
+  const m = s.match(STRIPE_RE);
+  if (m) { bBad++; fail(`${path.relative(ROOT, f)}: ${m.join(', ')}`); }
+}
+if (!bBad) pass('no checkout.stripe.com / buy.stripe.com / pk_live / sk_ in repo or build');
+let stripeJs = 0;
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  if (/checkout\.js|js\.stripe\.com|create-checkout-session|startPackageCheckout|startCoreCheckout/.test(s)) { stripeJs++; fail(`${rel(f)} loads or calls checkout`); }
+}
+if (!stripeJs) pass('no page loads checkout.js or calls the checkout route');
+
+// (c) offer buttons
+console.log('(c) offer buttons');
+let cBad = 0;
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  for (const card of s.match(/<article class="offer-card"[\s\S]*?<\/article>/g) || []) {
+    const id = card.match(/data-offer="([^"]+)"/)[1];
+    const buttons = [...card.matchAll(/<a class="cta-button offer-button" href="([^"]+)">([^<]+)<\/a>/g)];
+    if (buttons.length !== 1) { cBad++; fail(`${rel(f)} ${id}: ${buttons.length} primary buttons`); continue; }
+    const href = buttons[0][1];
+    const ok = id === 'business-ai-integration' ? href === BOOKING_URL : href === CONTACT_URL;
+    if (!ok) { cBad++; fail(`${rel(f)} ${id}: button -> ${href}`); }
+    if (/<button/i.test(card) && id) { /* rows must not have buttons */ }
+    if ((card.match(/<button/gi) || []).length) { cBad++; fail(`${rel(f)} ${id}: contains a <button>`); }
+  }
+}
+if (!cBad) pass('each offer card has one button: AI Integration -> booking link, Website Rebuild -> /contact');
+
+// (d) noindex meta
+console.log('(d) noindex meta in build');
+let dBad = 0;
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  if (!/<meta name="robots" content="noindex">/.test(s)) { dBad++; fail(`${rel(f)} missing noindex meta`); }
+}
+if (!dBad) pass(`all ${pages.length} built pages have <meta name="robots" content="noindex">`);
+
+// (e) example rows
+console.log('(e) example rows');
+let eBad = 0;
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  const cards = s.match(/<article class="offer-card"[\s\S]*?<\/article>/g) || [];
+  const total = (s.match(/class="offer-example"/g) || []).length;
+  const ai = cards.find((c) => c.includes('business-ai-integration')) || '';
+  const inAi = (ai.match(/class="offer-example"/g) || []).length;
+  if (total !== inAi) { eBad++; fail(`${rel(f)} example rows outside AI card`); }
+  if (/class="offer-example"[\s\S]*?(<a |<button|\$\d)/.test(ai.match(/<div class="offer-examples">[\s\S]*?<\/div>/)?.[0] || '')) { eBad++; fail(`${rel(f)} example rows have a link, button or price`); }
+  if (cards.length && inAi !== 2) { eBad++; fail(`${rel(f)} expected 2 example rows, found ${inAi}`); }
+}
+if (!eBad) pass('example rows (Answer the Call, Never Miss a Job) only inside the AI Integration card, no prices, no buttons');
+
+// (f) terms refunds
+console.log('(f) /terms refunds');
+const terms = fs.readFileSync(path.join(OUT, 'terms.html'), 'utf8');
+if (/ai chat|chatbot|\bchat\b/i.test(terms)) fail('/terms mentions chat'); else pass('/terms has no AI chat mention');
+const general = terms.match(/<h2 id="guarantee"[\s\S]*?<\/p>/)?.[0] || '';
+if (/contact\.html/.test(general) && /mailto:contact@omnixgenerational\.com/.test(general)) pass('general guarantee sends refund requests to the contact page or email');
+else fail('general refund line missing contact page or email');
+
+console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
+process.exit(failures ? 1 : 0);

@@ -470,7 +470,7 @@
 
   <section class="demo-spotlight">
     <h2>What you bought</h2>
-    <p id="bought-summary">Never Miss a Job is $500 to set up and $197 a month. Phone, SMS, and AI usage are passed through at cost, on top of that price.</p>
+    <p id="bought-summary">Phone, SMS, and AI usage are passed through at cost.</p>
     <p id="bought-guarantee"><a href="/terms#guarantee">30-day money-back guarantee</a></p>
     <div class="demo-features">
       <div class="demo-feat" data-feature="textback"><i class="fas fa-check"></i> Missed-call text-back with after-hours answering</div>
@@ -515,12 +515,12 @@
     const packageId = params.get('package');
     const known = {
       'never-miss-a-job': {
-        summary: 'Never Miss a Job is $500 to set up and $197 a month. Phone, SMS, and AI usage are passed through at cost, on top of that price.',
+        summary: 'Never Miss a Job: missed-call text-back, review requests after every job, and estimate follow-up. Phone, SMS, and AI usage are passed through at cost.',
         guarantee: true,
         hide: []
       },
       'answer-the-call': {
-        summary: 'Answer the Call is $350 to set up and $97 a month. Phone, SMS, and AI usage are passed through at cost, on top of that price. It does not include review requests or estimate follow-up.',
+        summary: 'Answer the Call: missed-call text-back with after-hours answering and a custom website. Phone, SMS, and AI usage are passed through at cost.',
         guarantee: true,
         hide: ['reviews', 'estimates']
       }
@@ -533,7 +533,7 @@
 
     if (type === 'contact') {
       document.getElementById('hero-heading').textContent = "Message received.";
-      document.getElementById('hero-sub').textContent = "We have your note. If you are ready to buy, the packages are on the start page.";
+      document.getElementById('hero-sub').textContent = "We have your note. You can see our offers on the start page.";
       document.getElementById('hero-promise').textContent = 'Live within 7 days of purchase.';
       next.textContent = "See packages";
       next.href = "/start";
