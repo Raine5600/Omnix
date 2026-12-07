@@ -20,3 +20,42 @@ summary:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Header on phones: the logo and the hamburger must fit the viewport.
+   Some pages draw the logo at 80px tall with 2rem side padding, which pushed
+   the hamburger past the right edge at 375px. Let the logo shrink instead. */
+@media (max-width: 480px) {
+  header {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  header .header-container {
+    gap: 0.75rem;
+  }
+  header .logo,
+  header .logo > a {
+    min-width: 0;
+    max-width: 100%;
+  }
+  header .logo .logo-planet-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  header .logo img.logo-icon {
+    height: auto;
+    width: auto;
+    max-height: 60px;
+    max-width: 100%;
+  }
+  header .logo img.logo-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    height: auto;
+    width: auto;
+    max-height: 26px;
+    max-width: 100%;
+  }
+  header .hamburger {
+    flex: 0 0 auto;
+  }
+}
