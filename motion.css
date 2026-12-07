@@ -26,6 +26,7 @@ summary:focus-visible {
    the hamburger past the right edge at 375px. Let the logo shrink instead. */
 @media (max-width: 480px) {
   header {
+    padding-top: 6px;
     padding-left: 1rem;
     padding-right: 1rem;
   }

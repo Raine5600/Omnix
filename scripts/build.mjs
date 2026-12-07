@@ -36,7 +36,7 @@ function renderPrice(price) {
     '      <p class="offer-price"><span class="offer-amount">' + esc(formatUsd(price.launchPriceCents)) +
       '</span><span class="offer-unit">one-time</span></p>',
     '      <p class="offer-note">Launch price for the first ' + price.launchClientLimit +
-      ' clients, then ' + esc(formatUsd(price.regularPriceCents)) + '</p>',
+      ' clients, then&nbsp;' + esc(formatUsd(price.regularPriceCents)) + '</p>',
   ].join('\n');
 }
 

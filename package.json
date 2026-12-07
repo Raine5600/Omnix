@@ -2,12 +2,12 @@
   "name": "omnix",
   "version": "1.0.0",
   "private": true,
-  "dependencies": {
-    "stripe": "^14.21.0"
-  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs && node scripts/check.mjs",
     "lint": "node --check scripts/build.mjs && node --check scripts/check.mjs && node --check config/offers.js && node --check api/create-checkout-session.js && node --check api/intake.js"
+  },
+  "devDependencies": {
+    "stripe": "^14.21.0"
   }
 }

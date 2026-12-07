@@ -151,5 +151,22 @@ const hs = pages.filter((f) => /hsappstatic\.net|hs-scripts\.com|js\.hs-analytic
 if (hs.some((f) => f !== 'start.html')) fail('HubSpot script outside /start: ' + hs.join(', '));
 else pass('HubSpot meetings script only on /start');
 
+// (i) old example names only inside the AI card's examples block
+console.log('(i) example names outside the AI card');
+const exampleName = /never miss a job|answer the call/gi;
+let iBad = 0;
+let iInside = 0;
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  const blocks = [...s.matchAll(/<div class="offer-examples">[\s\S]*?<\/div>/g)].map((m) => [m.index, m.index + m[0].length]);
+  for (const m of s.matchAll(exampleName)) {
+    if (blocks.some(([a, b]) => m.index >= a && m.index < b)) { iInside++; continue; }
+    iBad++;
+    const line = s.slice(0, m.index).split('\n').length;
+    fail(`${rel(f)}:${line} "${m[0]}" outside the AI card examples block`);
+  }
+}
+if (!iBad) pass(`"Never Miss a Job" / "Answer the Call" appear only inside the AI card examples block (${iInside} inside)`);
+
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);
