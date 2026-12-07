@@ -106,14 +106,18 @@ for (const f of pages) {
 }
 if (!cBad) pass('each offer card has one button: AI Integration -> booking link, Website Rebuild -> /contact');
 
-// (d) noindex meta
+// (d) noindex meta: required on preview and local builds; production keeps the source robots tags
 console.log('(d) noindex meta in build');
-let dBad = 0;
-for (const f of pages) {
-  const s = fs.readFileSync(f, 'utf8');
-  if (!/<meta name="robots" content="noindex">/.test(s)) { dBad++; fail(`${rel(f)} missing noindex meta`); }
+if (process.env.VERCEL_ENV === 'production') {
+  pass('production build (VERCEL_ENV=production): noindex not required');
+} else {
+  let dBad = 0;
+  for (const f of pages) {
+    const s = fs.readFileSync(f, 'utf8');
+    if (!/<meta name="robots" content="noindex">/.test(s)) { dBad++; fail(`${rel(f)} missing noindex meta`); }
+  }
+  if (!dBad) pass(`all ${pages.length} built pages have <meta name="robots" content="noindex">`);
 }
-if (!dBad) pass(`all ${pages.length} built pages have <meta name="robots" content="noindex">`);
 
 // (e) example rows
 console.log('(e) example rows');
@@ -167,6 +171,79 @@ for (const f of pages) {
   }
 }
 if (!iBad) pass(`"Never Miss a Job" / "Answer the Call" appear only inside the AI card examples block (${iInside} inside)`);
+
+// (j) privacy policy matches the third-party services the built pages load or post to
+console.log('(j) privacy policy vendors');
+const privacyPath = path.join(OUT, 'privacy.html');
+const privacy = fs.existsSync(privacyPath) ? fs.readFileSync(privacyPath, 'utf8') : '';
+let jBad = 0;
+const jFail = (m) => { jBad++; fail(m); };
+
+// 1. Morgan's 2026 date
+if (/Last updated:\s*[A-Z][a-z]+ \d{1,2}, 2026/.test(privacy)) pass('privacy carries Morgan\'s 2026 "Last updated" date');
+else jFail('privacy.html has no 2026 "Last updated" date');
+
+// 2. no Google Analytics / gtag / GA
+const ga = privacy.match(/google analytics|\bgtag\b|\bGA\b/gi) || [];
+if (ga.length) jFail('privacy.html mentions ' + [...new Set(ga)].join(', '));
+else pass('privacy does not mention Google Analytics, gtag or GA');
+
+// 3. external origins actually referenced by built pages -> vendor
+const OWN_HOSTS = new Set(['omnixgenerational.com', 'www.omnixgenerational.com']);
+const VENDORS = [
+  { vendor: 'HubSpot', host: /(^|\.)hubspot\.com$|hsappstatic\.net$|(^|\.)hs-scripts\.com$|(^|\.)hs-analytics\.net$|hubspot\.net$/ },
+  { vendor: 'Web3Forms', host: /(^|\.)web3forms\.com$/ },
+  { vendor: 'Font Awesome', host: /^cdnjs\.cloudflare\.com$|^use\.fontawesome\.com$|^kit\.fontawesome\.com$/ },
+  { vendor: 'Google Fonts', host: /^fonts\.googleapis\.com$|^fonts\.gstatic\.com$/ },
+  { vendor: 'Vercel', host: /(^|\.)vercel\.app$|(^|\.)vercel\.com$/ },
+];
+const vendorOf = (host) => VENDORS.find((v) => v.host.test(host))?.vendor;
+const origins = new Map(); // host -> Set(files)
+const addOrigin = (url, file) => {
+  const m = url.match(/^(?:https?:)?\/\/([^/"'\s?#]+)/i);
+  if (!m) return;
+  const host = m[1].toLowerCase();
+  if (OWN_HOSTS.has(host)) return;
+  if (!origins.has(host)) origins.set(host, new Set());
+  origins.get(host).add(file);
+};
+const URL_PATTERNS = [
+  /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi,
+  /<link\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi,
+  /<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi,
+  /<form\b[^>]*\baction\s*=\s*["']([^"']+)["']/gi,
+  /\bfetch\s*\(\s*["'`]([^"'`]+)["'`]/gi,
+  /\.open\s*\(\s*["'][A-Z]+["']\s*,\s*["'`]([^"'`]+)["'`]/gi,
+];
+// Only our own HTML counts; files a third-party script pulls in (e.g. fonts inside HubSpot's frame) do not.
+for (const f of pages) {
+  const s = fs.readFileSync(f, 'utf8');
+  for (const re of URL_PATTERNS) for (const m of s.matchAll(re)) addOrigin(m[1], rel(f));
+}
+const usedVendors = new Set();
+for (const [host, files] of [...origins].sort()) {
+  const v = vendorOf(host);
+  console.log(`  origin ${host} -> ${v || 'UNMAPPED'} (${[...files].sort().join(', ')})`);
+  if (!v) { jFail(`unmapped external origin: ${host}`); continue; }
+  usedVendors.add(v);
+}
+const named = (vendor) => new RegExp(vendor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(privacy);
+for (const v of [...usedVendors].sort()) {
+  if (named(v)) pass(`privacy names ${v}, which the built pages load or post to`);
+  else jFail(`privacy does not name ${v}, which the built pages load or post to`);
+}
+// vendors the policy's provider table names but the build never loads
+const table = privacy.match(/<table class="privacy-table">[\s\S]*?<\/table>/)?.[0] || '';
+for (const row of table.match(/<tbody>[\s\S]*<\/tbody>/)?.[0].match(/<tr>[\s\S]*?<\/tr>/g) || []) {
+  const first = (row.match(/<td>([\s\S]*?)<\/td>/)?.[1] || '').replace(/<[^>]+>/g, '').trim();
+  const known = VENDORS.find((v) => first.toLowerCase().startsWith(v.vendor.toLowerCase()))?.vendor;
+  if (known && !usedVendors.has(known)) {
+    // Hosting is a server-side provider, so it never appears as a browser request.
+    if (known === 'Vercel') console.log(`  note: privacy names ${known} (hosting); not a browser-loaded origin`);
+    else jFail(`privacy names ${known}, but the built pages do not load or post to it`);
+  }
+}
+if (!jBad) pass('privacy vendor list matches the built pages');
 
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);

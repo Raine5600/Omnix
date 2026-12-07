@@ -21,7 +21,7 @@
 .book-card .fallback { padding-left: 1.15rem; padding-right: 1.15rem; }
 
 .book-card h2 {
-  font-family: Montserrat, sans-serif;
+  font-family: Montserrat, 'Montserrat Fallback', sans-serif;
   font-size: 1.45rem;
   font-weight: 800;
   color: #fff;

@@ -21,7 +21,9 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
   <link rel="apple-touch-icon" href="/favicon-512.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     :root {
@@ -33,8 +35,8 @@
       --color-border: rgba(255,255,255,0.08);
       --color-white: #ffffff;
       --color-text-muted: #b0b8e0;
-      --font-heading: 'Montserrat', sans-serif;
-      --font-body: 'Inter', sans-serif;
+      --font-heading: 'Montserrat', 'Montserrat Fallback', sans-serif;
+      --font-body: 'Inter', 'Inter Fallback', sans-serif;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: var(--color-dark); color: var(--color-white); font-family: var(--font-body); line-height: 1.7; }
@@ -111,6 +113,12 @@
     .content-wrap ul { color: #c0c0d8; margin: 0.5rem 0 1rem 1.5rem; font-size: 0.97rem; }
     .content-wrap ul li { margin-bottom: 0.4rem; }
     .content-wrap a { color: var(--color-primary); }
+    .privacy-table-wrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
+    .privacy-table { width: 100%; border-collapse: collapse; color: #c0c0d8; font-size: 0.92rem; }
+    .privacy-table th, .privacy-table td { border: 1px solid var(--color-border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    .privacy-table th { color: var(--color-white); }
+    .content-wrap code { font-size: 0.88em; background: rgba(255,255,255,0.06); padding: 0.05rem 0.3rem; border-radius: 4px; overflow-wrap: anywhere; }
+
     .last-updated { display: inline-block; background: rgba(124,197,255,0.1); border: 1px solid rgba(124,197,255,0.2); border-radius: 6px; padding: 0.4rem 1rem; font-size: 0.85rem; color: var(--color-primary); margin-bottom: 2rem; }
 
     /* FOOTER */
@@ -193,94 +201,95 @@
 </div>
 
 <div class="content-wrap">
-  <span class="last-updated">Last updated: March 2020</span>
+  <span class="last-updated">Last updated: December 7, 2026</span>
 
-  <h2>1. Introduction</h2>
-  <p>Omnix ("we," "us," or "our") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website or use our Services. By using Omnix, you consent to the practices described in this policy.</p>
+  <p>This Privacy Policy explains how [LEGAL ENTITY NAME, e.g., Omnix LLC] ("Omnix," "we," "us") collects, uses, and shares information when you visit omnixgenerational.com (the "Site") or contact us about our AI consultation and web services.</p>
 
-  <h2>2. Information We Collect</h2>
-  <p><strong>Information you provide directly:</strong></p>
+  <h2>1. Information we collect</h2>
+
+  <p><strong>Information you give us</strong></p>
   <ul>
-    <li>Account registration details (name, business name, email address, phone number)</li>
-    <li>Billing information (processed securely through our payment processor — we do not store full card numbers)</li>
-    <li>Intake details you choose to send after purchase (services, service area, hours, photos, customer lists, open estimates)</li>
-    <li>Communications you send us via contact forms, email, or support channels</li>
-  </ul>
-  <p><strong>Information collected automatically:</strong></p>
-  <ul>
-    <li>Log data (IP address, browser type, pages visited, time spent on pages)</li>
-    <li>Device information (operating system, device type)</li>
-    <li>Cookies and similar tracking technologies (see Section 7)</li>
-    <li>Usage data within the platform (features used, settings configured)</li>
-  </ul>
-  <p><strong>Information from third parties:</strong></p>
-  <ul>
-    <li>Data from integrated platforms you connect (e.g., Google Business Profile, Facebook)</li>
-    <li>Payment verification data from our payment processor</li>
+    <li><strong>Contact and intake forms:</strong> your name, email, phone number, business name, website, project details, and anything else you type into a form.</li>
+    <li><strong>Files you upload:</strong> documents, images, and other files you send through our intake form. These may include business materials such as <strong>customer lists</strong>. See Section 5.</li>
+    <li><strong>Booking a call:</strong> when you schedule through the booking tool on our /start page, you provide your name, email, the time you choose, and any answers to booking questions.</li>
   </ul>
 
-  <h2>3. How We Use Your Information</h2>
-  <p>We use the information we collect to:</p>
+  <p><strong>Information collected automatically</strong></p>
   <ul>
-    <li>Provide, operate, and maintain the Services</li>
-    <li>Process payments and manage your subscription</li>
-    <li>Build and configure your website and marketing systems during onboarding</li>
-    <li>Send transactional emails (receipts, onboarding instructions, system alerts)</li>
-    <li>Respond to your support requests and inquiries</li>
-    <li>Improve, analyze, and develop new features for the platform</li>
-    <li>Send product updates or offers (you may opt out at any time)</li>
-    <li>Comply with legal obligations</li>
+    <li>Our hosting provider records standard server log data when you load the Site, such as IP address, browser type, pages requested, and date and time. It uses this data to deliver and secure the Site.</li>
+    <li><strong>Our own pages do not use analytics tools or advertising/marketing cookies.</strong> The exception is the HubSpot booking tool, described below.</li>
+    <li><strong>HubSpot booking tool (/start page only):</strong> the scheduling tool on our /start page is provided by HubSpot and loads HubSpot's own scripts, including its analytics, cookie-consent, and tracking scripts. On that page, HubSpot may collect device and usage information, such as your IP address, browser type, pages viewed, and a visitor identifier. Depending on HubSpot's consent settings and whether you book a meeting, HubSpot may set cookies (for example <code>hubspotutk</code>, <code>__hstc</code>, and <code>__hssc</code>) to recognize your browser and connect your visit to your booking. HubSpot's servers may also set security cookies (such as Cloudflare's <code>__cf_bm</code>) to block bots. We use this information only to schedule and manage consultations and keep our client records in HubSpot; we do not use it for advertising. If you'd rather not use the booking tool, email us (Section 10) to schedule instead. HubSpot's handling of this data is also covered by HubSpot's privacy policy.</li>
+    <li><strong>Icons:</strong> our pages load icon files (Font Awesome) from cdnjs, a public content delivery network operated by Cloudflare. When a page loads, your browser connects to cdnjs.cloudflare.com, which receives standard request data such as your IP address, browser type, and the page that requested the file.</li>
   </ul>
 
-  <h2>4. How We Share Your Information</h2>
-  <p>We do not sell your personal information. We may share your data only in the following circumstances:</p>
+  <p><strong>Payments:</strong> we do not take payments on the Site and do not collect card or bank details here.</p>
+
+  <h2>2. How we use information</h2>
+
   <ul>
-    <li><strong>Service providers:</strong> Trusted third-party vendors who assist in delivering the Services (e.g., hosting providers, payment processors, email delivery services). These parties are contractually obligated to protect your data.</li>
-    <li><strong>Integrations you authorize:</strong> When you connect third-party platforms, data may be shared with those platforms per your authorization.</li>
-    <li><strong>Legal requirements:</strong> When required by law, court order, or government authority.</li>
-    <li><strong>Business transfers:</strong> In the event of a merger, acquisition, or sale of assets, your data may be transferred as part of that transaction. You will be notified in advance.</li>
+    <li>To reply to your inquiries and schedule consultations.</li>
+    <li>To scope, quote, and deliver the services you request, including building and maintaining your website.</li>
+    <li>To keep records of our client relationships in our customer relationship management (CRM) system.</li>
+    <li>To operate, secure, and troubleshoot the Site.</li>
+    <li>To comply with legal obligations and enforce our agreements.</li>
   </ul>
 
-  <h2>5. Your Customer Data</h2>
-  <p>Past customer lists and open estimates you send us are used only for that business's review requests and estimate follow-ups. We do not use those lists for Omnix marketing, and we do not sell them.</p>
+  <p>We do not sell your personal information and do not share it for cross-context behavioral advertising.</p>
 
-  <h2>6. Data Retention</h2>
-  <p>We retain your account data for as long as your subscription is active plus a reasonable period thereafter for legal and compliance purposes. Upon account deletion, we will delete or anonymize your personal data within 90 days, unless retention is required by law. You may request deletion of your data at any time by contacting us.</p>
+  <h2>3. Service providers we use</h2>
 
-  <h2>7. Cookies &amp; Tracking</h2>
-  <p>We use cookies and similar technologies to enhance your experience on our website. Types of cookies we use:</p>
-  <ul>
-    <li><strong>Essential cookies:</strong> Required for the site to function (e.g., session management)</li>
-    <li><strong>Analytics cookies:</strong> Help us understand how visitors use the site (e.g., Google Analytics)</li>
-    <li><strong>Marketing cookies:</strong> Used to deliver relevant ads and track campaign performance</li>
-  </ul>
-  <p>You can control cookie preferences through your browser settings. Disabling certain cookies may affect site functionality.</p>
+  <p>We share information only with providers that help us run our business:</p>
 
-  <h2>8. Data Security</h2>
-  <p>We implement industry-standard technical and organizational measures to protect your information, including SSL/TLS encryption, access controls, and regular security reviews. While we take security seriously, no system is 100% impenetrable. This site does not ask for your Google password, your domain registrar password, or your phone-provider password. For Google Business Profile and your domain, add contact@omnixgenerational.com as a manager or delegate, or we set it up with you on the kickoff call.</p>
+  <div class="privacy-table-wrap">
+  <table class="privacy-table">
+    <thead><tr><th scope="col">Provider</th><th scope="col">Purpose</th><th scope="col">Data involved</th></tr></thead>
+    <tbody>
+      <tr><td>Vercel</td><td>Website hosting</td><td>Server logs (IP, browser, pages requested)</td></tr>
+      <tr><td>Web3Forms</td><td>Receives and delivers our contact and intake form submissions to us</td><td>Form fields and uploaded files</td></tr>
+      <tr><td>HubSpot</td><td>Booking tool on /start (including HubSpot's analytics, consent, and tracking scripts on that page) and our CRM</td><td>Booking details, contact details, device and usage data and visitor identifiers from the booking page, communications and project notes</td></tr>
+      <tr><td>cdnjs (operated by Cloudflare)</td><td>Delivers the Font Awesome icon files shown on our pages</td><td>Standard request data your browser sends when loading the files, such as IP address, browser type, and referring page</td></tr>
+    </tbody>
+  </table>
+  </div>
 
-  <h2>9. Your Rights</h2>
-  <p>Depending on your location, you may have the following rights regarding your personal data:</p>
-  <ul>
-    <li><strong>Access:</strong> Request a copy of the data we hold about you</li>
-    <li><strong>Correction:</strong> Request that we correct inaccurate or incomplete data</li>
-    <li><strong>Deletion:</strong> Request that we delete your personal data</li>
-    <li><strong>Portability:</strong> Request your data in a structured, machine-readable format</li>
-    <li><strong>Opt-out:</strong> Unsubscribe from marketing communications at any time</li>
-  </ul>
-  <p>To exercise any of these rights, please <a href="contact.html">contact us</a>. We will respond within 30 days.</p>
+  <p>These providers handle data under their own terms and privacy policies. Some of them process data in the United States.</p>
 
-  <h2>10. Children's Privacy</h2>
-  <p>Our Services are not directed to individuals under the age of 18. We do not knowingly collect personal information from children. If we become aware that a child under 18 has provided us with personal information, we will take steps to delete it promptly.</p>
+  <p>We may also disclose information if required by law, to protect our rights or others' safety, or as part of a merger, acquisition, or sale of assets.</p>
 
-  <h2>11. Third-Party Links</h2>
-  <p>Our website may contain links to third-party websites. We are not responsible for the privacy practices or content of those sites. We encourage you to review the privacy policies of any third-party sites you visit.</p>
+  <h2>4. How long we keep information</h2>
 
-  <h2>12. Changes to This Policy</h2>
-  <p>We may update this Privacy Policy periodically. When we do, we will update the "Last updated" date at the top and notify you by email if the changes are material. Your continued use of the Services after updates are posted constitutes your acceptance of the revised policy.</p>
+  <p>We keep inquiry and client information for as long as needed for the purposes above. That means while we are discussing or providing services, and then for 3 years for records, tax, and legal purposes. After that we delete it or de-identify it. Uploaded files that are no longer needed for your project are deleted within 90 days after the project ends, or sooner on request.</p>
 
-  <h2>13. Contact Us</h2>
-  <p>If you have questions, concerns, or requests related to this Privacy Policy, please <a href="contact.html">contact us</a> and we'll respond promptly.</p>
+  <h2>5. Customer lists and other third-party data you upload</h2>
+
+  <p>If you upload information about other people, such as a customer list, you confirm that you have the right to share it with us for the project. We use that information <strong>only to perform the services you request</strong>. We do not use it to contact those people for our own purposes, and we do not sell it or combine it with other data. We keep it only as long as the project needs it (see Section 4). Please send only the fields the project requires, and do not upload sensitive data (such as Social Security numbers, health information, or payment card numbers) unless we have agreed to it in writing. If you need a data processing agreement, contact us.</p>
+
+  <h2>6. Security</h2>
+
+  <p>We use reasonable safeguards for the information we hold. No method of transmission or storage is completely secure, so we cannot guarantee absolute security.</p>
+
+  <h2>7. Your choices and rights</h2>
+
+  <p>You can ask us to access, correct, or delete your personal information, or ask questions about this policy, by contacting us (Section 10). Depending on where you live, you may have additional rights under state privacy laws. We will not discriminate against you for exercising them. We may need to verify your request before acting on it.</p>
+
+  <h2>8. Children</h2>
+
+  <p>The Site and our services are intended for businesses and adults. We do not knowingly collect personal information from children under 13. If you believe a child has sent us information, contact us and we will delete it.</p>
+
+  <h2>9. Links to other sites</h2>
+
+  <p>The Site may link to third-party sites or services, including HubSpot's booking pages. We are not responsible for their privacy practices.</p>
+
+  <h2>10. Contact us</h2>
+
+  <p>[LEGAL ENTITY NAME]<br>
+  [MAILING ADDRESS]<br>
+  Email: contact@omnixgenerational.com<br>
+  Website: omnixgenerational.com</p>
+
+  <h2>11. Changes to this policy</h2>
+
+  <p>We may update this policy as our practices change. We will post the new version here and update the "Last updated" date. If changes are material, we will provide additional notice where appropriate.</p>
 </div>
 
 <footer>

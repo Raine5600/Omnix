@@ -167,4 +167,21 @@ for (const file of fs.readdirSync(OUT)) {
 const leftover = fs.readdirSync(OUT).filter((f) => f.endsWith('.html') && fs.readFileSync(path.join(OUT, f), 'utf8').includes('<!--OFFERS:'));
 if (leftover.length) throw new Error('Unrendered offer placeholder in: ' + leftover.join(', '));
 
+// Unfilled placeholders must not reach production: bracket text that opens with an
+// ALL-CAPS word, e.g. [LEGAL ENTITY NAME] or [LEGAL ENTITY NAME, e.g., Omnix LLC].
+const PLACEHOLDER = /\[[A-Z]{2,}[A-Z0-9 _&-]*(?:,[^\]\n]*)?\]/g;
+const placeholders = [];
+for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html')).sort()) {
+  const lines = fs.readFileSync(path.join(OUT, f), 'utf8').split('\n');
+  lines.forEach((line, i) => {
+    for (const m of line.match(PLACEHOLDER) || []) placeholders.push(`${f}:${i + 1} ${m}`);
+  });
+}
+if (placeholders.length) {
+  const label = isProduction ? 'ERROR' : 'WARNING';
+  console[isProduction ? 'error' : 'warn'](`${label}: ${placeholders.length} unfilled placeholder(s) in public/:`);
+  for (const p of placeholders) console[isProduction ? 'error' : 'warn']('  ' + p);
+  if (isProduction) process.exit(1);
+}
+
 console.log(`build: wrote public/ (${rendered} pages with offer cards, noindex=${!isProduction}, VERCEL_ENV=${process.env.VERCEL_ENV || 'unset'})`);
