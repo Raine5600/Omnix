@@ -138,5 +138,18 @@ const general = terms.match(/<h2 id="guarantee"[\s\S]*?<\/p>/)?.[0] || '';
 if (/contact\.html/.test(general) && /mailto:contact@omnixgenerational\.com/.test(general)) pass('general guarantee sends refund requests to the contact page or email');
 else fail('general refund line missing contact page or email');
 
+// (g) published files: server code, build config and Stripe helpers never ship as static files
+console.log('(g) published files');
+const bannedFile = /^(api\/|middleware\.js$|package(-lock)?\.json$|vercel\.json$|setup-stripe\.js$|checkout\.js$|scripts\/|config\/)|\.mjs$/;
+const leaked = walk(OUT).map(rel).filter((f) => bannedFile.test(f.split(path.sep).join('/')));
+if (leaked.length) fail('server or config files in public/: ' + leaked.join(', '));
+else pass('no server code, config or Stripe helpers in public/');
+
+// (h) HubSpot meetings script loads only on /start
+console.log('(h) HubSpot script');
+const hs = pages.filter((f) => /hsappstatic\.net|hs-scripts\.com|js\.hs-analytics/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+if (hs.some((f) => f !== 'start.html')) fail('HubSpot script outside /start: ' + hs.join(', '));
+else pass('HubSpot meetings script only on /start');
+
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);
