@@ -7,6 +7,7 @@
 //   <!--OFFERS:cards-->          the two lead offer cards
 //   <!--OFFERS:terms-rebuild-->  the /terms Website Rebuild section
 //
+// Vercel itself sends X-Robots-Tag: noindex on preview URLs.
 // On non-production builds (VERCEL_ENV !== 'production') every page gets
 // <meta name="robots" content="noindex">. Production builds keep the source
 // robots tags unchanged.
@@ -20,7 +21,11 @@ const { OFFERS, formatUsd } = require('../config/offers.js');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.join(ROOT, 'public');
 // Stripe helper scripts stay in the repo but are not published (they list old prices).
-const SKIP = new Set(['.git', 'node_modules', 'public', 'scripts', 'config', '.vercel', 'setup-stripe.js', 'checkout.js']);
+// Server code, build files and unused images are not published as static files.
+const SKIP = new Set([
+  '.git', 'node_modules', 'public', 'scripts', 'config', '.vercel', 'setup-stripe.js', 'checkout.js',
+  'api', 'package.json', 'package-lock.json', 'vercel.json', 'avatars', 'omnix-logo-cutout.png',
+]);
 
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

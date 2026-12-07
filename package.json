@@ -3,12 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@vercel/functions": "^3.12.2",
     "stripe": "^14.21.0"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs && node scripts/check.mjs",
-    "lint": "node --check scripts/build.mjs && node --check scripts/check.mjs && node --check middleware.js && node --check config/offers.js && node --check api/create-checkout-session.js && node --check api/intake.js"
+    "lint": "node --check scripts/build.mjs && node --check scripts/check.mjs && node --check config/offers.js && node --check api/create-checkout-session.js && node --check api/intake.js"
   }
 }
