@@ -52,11 +52,11 @@ const notifierConfigured = () => webhookTarget() !== null;
 
 // Posts one event to the notification webhook. Never throws; resolves when sent, failed or timed out.
 // Callers pass only the fields they mean to share; ts and site are added here.
-async function notify(event) {
+async function notify(event, timeoutMs = WEBHOOK_TIMEOUT_MS) {
   const target = webhookTarget();
   if (!target) return;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WEBHOOK_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     await fetch(target.url, {
       method: 'POST',

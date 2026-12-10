@@ -8,13 +8,18 @@
 //   2. coupon missing (resource_missing) -> create it, retry once with it;
 //   3. coupon used up / invalid, or any coupon call failed -> retry once with no discount (regular price).
 // If Stripe is unavailable or STRIPE_SECRET_KEY is missing, the buyer goes back to /pricing.
-// After a session exists we send checkout_start to the notifier (no IP, no session ID). Never logs.
+// checkout_start goes to the notifier in parallel with Stripe (no IP, no session ID). Never logs.
 
 const { REBUILD_CHECKOUT, OFFERS } = require('../config/offers.js');
 const { allowedOrigin, region, notify } = require('./_lib/forward.js');
 const { stripe, stripeConfigured } = require('./_lib/stripe.js');
 
 const MAX_BODY_BYTES = 1024;
+// Whole Stripe sequence must finish well inside the function limit (10s on Hobby), so a slow
+// Stripe sends the buyer back to /pricing instead of a 504. Timeouts (status 0) are not retried.
+const STRIPE_BUDGET_MS = 7000;
+const STRIPE_CALL_MS = 3000;
+const NOTIFY_TIMEOUT_MS = 1000;
 
 function rebuildPrice() {
   return OFFERS.find((o) => o.id === REBUILD_CHECKOUT.offerId).price;
@@ -62,22 +67,31 @@ function couponParams() {
   };
 }
 
-const createSession = (origin, withCoupon) => stripe('POST', 'checkout/sessions', sessionParams(origin, withCoupon));
 const couponMissing = (r) => !r.ok && r.error && r.error.code === 'resource_missing';
 
 async function startCheckout(origin) {
-  let r = await createSession(origin, true);
+  const deadline = Date.now() + STRIPE_BUDGET_MS;
+  // Each call gets at most STRIPE_CALL_MS and never runs past the deadline; null once out of time.
+  const call = (method, path, params) => {
+    const left = Math.min(STRIPE_CALL_MS, deadline - Date.now());
+    return left < 500 ? null : stripe(method, path, params, left);
+  };
+  const createSession = (withCoupon) => call('POST', 'checkout/sessions', sessionParams(origin, withCoupon));
+
+  let r = await createSession(true);
+  if (!r || r.status === 0) return null;
   if (r.ok) return r.data;
   if (couponMissing(r)) {
-    const created = await stripe('POST', 'coupons', couponParams());
-    const exists = created.ok || (created.error && created.error.code === 'resource_already_exists');
-    if (exists) {
-      r = await createSession(origin, true);
+    const created = await call('POST', 'coupons', couponParams());
+    if (!created || created.status === 0) return null;
+    if (created.ok || (created.error && created.error.code === 'resource_already_exists')) {
+      r = await createSession(true);
+      if (!r || r.status === 0) return null;
       if (r.ok) return r.data;
     }
   }
-  r = await createSession(origin, false);
-  return r.ok ? r.data : null;
+  r = await createSession(false);
+  return r && r.ok ? r.data : null;
 }
 
 function redirect(res, location) {
@@ -110,15 +124,17 @@ module.exports = async (req, res) => {
   if (offer !== REBUILD_CHECKOUT.offer) return plain(res, 400, 'Unknown offer.');
   if (!stripeConfigured()) return redirect(res, origin + '/pricing');
 
+  // checkout_start goes out alongside the Stripe call, so a slow notifier adds no wait for the buyer.
+  const notified = notify({ event: 'checkout_start', path: '/pricing', ...region(req) }, NOTIFY_TIMEOUT_MS);
   let session = null;
   try {
     session = await startCheckout(origin);
   } catch (e) {
     session = null;
   }
+  await notified;
   if (!session || typeof session.url !== 'string' || !session.url.startsWith('https://')) {
     return redirect(res, origin + '/pricing');
   }
-  await notify({ event: 'checkout_start', path: '/pricing', ...region(req) });
   return redirect(res, session.url);
 };
