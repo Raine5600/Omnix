@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs && node scripts/check.mjs",
-    "lint": "node --check scripts/build.mjs && node --check scripts/check.mjs && node --check config/offers.js && node --check api/create-checkout-session.js && node --check api/intake.js && node --check api/visit.js && node --check scripts/visit-beacon.js"
+    "lint": "node --check scripts/build.mjs && node --check scripts/check.mjs && node --check config/offers.js && node --check api/create-checkout-session.js && node --check api/intake.js && node --check api/visit.js && node --check api/offer.js && node --check api/checkout-status.js && node --check api/_lib/forward.js && node --check api/_lib/stripe.js && node --check scripts/visit-beacon.js && node --check scripts/offer-launch.js"
   },
   "devDependencies": {
     "stripe": "^14.21.0"

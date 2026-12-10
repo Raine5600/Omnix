@@ -1,22 +1,19 @@
 // Live visit notifications. The cookieless beacon (scripts/visit-beacon.js, injected into
 // production pages only) posts one small JSON event here; we add a rough region from Vercel's geo
-// headers and forward it to a private webhook. Nothing is stored or logged, and the visitor's IP is
-// used only as an in-memory rate-limit key (hashed with a per-instance salt) - it never leaves this
-// function and is never part of the forwarded payload.
+// headers and forward it to the private webhook (api/_lib/forward.js). Nothing is stored or logged,
+// and the visitor's IP is used only as an in-memory rate-limit key (hashed with a per-instance salt) -
+// it never leaves this function and is never part of the forwarded payload.
 //
 // Every path answers 204 (the beacon never reads the response); the only exception is 405 for
-// non-POST requests. Env: OMNIX_VISIT_WEBHOOK_URL, OMNIX_VISIT_WEBHOOK_SECRET (both required).
+// non-POST requests. checkout_start is not accepted from browsers; only the checkout function sends it.
 
 const crypto = require('node:crypto');
+const { allowedOrigin, text, region, notify, notifierConfigured } = require('./_lib/forward.js');
 
-const EVENTS = ['pageview', 'booking_click', 'checkout_start'];
+const BROWSER_EVENTS = ['pageview', 'booking_click'];
 const DEVICES = ['mobile', 'tablet', 'desktop'];
-const SITE = 'omnixgenerational.com';
-const PROD_ORIGIN = 'https://www.omnixgenerational.com';
 
 const MAX_BODY_BYTES = 2048;
-const MAX_FIELD_CHARS = 200;
-const WEBHOOK_TIMEOUT_MS = 1800;
 const RATE_LIMIT = 30; // requests per window per IP, per function instance
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_KEYS = 5000;
@@ -25,15 +22,6 @@ const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexter
 
 const salt = crypto.randomBytes(16);
 const hits = new Map(); // hashed ip -> { start, count }
-
-function allowedOrigins() {
-  const list = [PROD_ORIGIN];
-  if (process.env.VERCEL_ENV !== 'production') {
-    if (process.env.VERCEL_URL) list.push('https://' + process.env.VERCEL_URL);
-    if (process.env.VERCEL_BRANCH_URL) list.push('https://' + process.env.VERCEL_BRANCH_URL);
-  }
-  return list;
-}
 
 function clientKey(req) {
   const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
@@ -79,17 +67,12 @@ async function readBody(req) {
   return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
 }
 
-// Strings only, control characters removed, capped.
-function text(value) {
-  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_FIELD_CHARS) : '';
-}
-
 function withoutQueryOrFragment(value) {
   return text(value).split(/[?#]/)[0];
 }
 
 function cleanEvent(body) {
-  if (!EVENTS.includes(body.event)) return null;
+  if (!BROWSER_EVENTS.includes(body.event)) return null;
   const path = withoutQueryOrFragment(body.path);
   if (!path.startsWith('/')) return null;
   const referrer = withoutQueryOrFragment(body.referrer);
@@ -103,57 +86,16 @@ function cleanEvent(body) {
   };
 }
 
-function region(req) {
-  const country = String(req.headers['x-vercel-ip-country'] || '').toUpperCase();
-  let area = '';
-  try {
-    area = decodeURIComponent(String(req.headers['x-vercel-ip-country-region'] || ''));
-  } catch (e) {
-    area = '';
-  }
-  return { country: /^[A-Z]{2}$/.test(country) ? country : '', region: text(area).slice(0, 40) };
-}
-
-function webhookTarget() {
-  const url = process.env.OMNIX_VISIT_WEBHOOK_URL;
-  const secret = process.env.OMNIX_VISIT_WEBHOOK_SECRET;
-  if (!url || !secret) return null;
-  try {
-    const u = new URL(url);
-    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
-    return { url: u.toString(), secret };
-  } catch (e) {
-    return null;
-  }
-}
-
-async function forward(target, payload) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WEBHOOK_TIMEOUT_MS);
-  try {
-    await fetch(target.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + target.secret },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function record(req) {
-  if (!allowedOrigins().includes(req.headers.origin)) return;
-  const target = webhookTarget();
-  if (!target) return;
+  if (!allowedOrigin(req.headers.origin)) return;
+  if (!notifierConfigured()) return;
   const ua = String(req.headers['user-agent'] || '');
   if (!ua || BOT_UA.test(ua)) return;
   if (overLimit(clientKey(req), Date.now())) return;
   const body = await readBody(req);
   const visit = body && cleanEvent(body);
   if (!visit) return;
-  await forward(target, { ...visit, ...region(req), ts: new Date().toISOString(), site: SITE });
+  await notify({ ...visit, ...region(req) });
 }
 
 module.exports = async (req, res) => {

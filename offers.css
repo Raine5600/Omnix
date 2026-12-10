@@ -65,6 +65,26 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: #fff;
+  /* Same width for the regular and launch price, so the swap never moves anything. */
+  display: inline-block;
+  min-width: 4.2ch;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 150ms ease-out;
+}
+
+.offer-price .offer-amount.is-fading { opacity: 0; }
+
+/* Always in the layout; revealed only when /api/offer confirms the launch price. */
+.offer-launch-note {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.offer-launch-note.is-on { visibility: visible; opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .offer-price .offer-amount,
+  .offer-launch-note { transition: none; }
 }
 
 .offer-price .offer-unit {
@@ -161,6 +181,9 @@
   text-align: center;
 }
 
+.offer-form { display: flex; margin: 0; }
+.offer-form .offer-button { font-family: inherit; }
+
 .offer-fallback {
   align-self: center;
   color: var(--color-text-muted, #b0b8e0);
@@ -176,7 +199,5 @@
 /* /start: offers full width on top, booking calendar full width below (stacked). */
 .start-book { margin-top: 0.5rem; }
 
-/* Keep the small line above each button the same height so the buttons align. */
-.offer-actions .offer-hosting,
-.offer-actions .offer-fallback { min-height: 1.3rem; display: flex; align-items: flex-end; }
-.offer-actions .offer-fallback { align-self: flex-start; }
+/* Every card ends with its button and one small link of the same height, so the buttons align. */
+.offer-actions .offer-fallback { min-height: 1.3rem; display: flex; align-items: flex-end; align-self: center; }

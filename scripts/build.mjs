@@ -6,6 +6,10 @@
 // Placeholders in the source HTML:
 //   <!--OFFERS:cards-->          the two lead offer cards
 //   <!--OFFERS:terms-rebuild-->  the /terms Website Rebuild section
+//   <!--OFFERS:terms-price-line-->  the /terms section 2 Website Rebuild price sentence
+//
+// Offer cards ship the regular price. scripts/offer-launch.js (inlined after the cards) asks
+// /api/offer and swaps in the launch price only when the launch coupon is still valid.
 //
 // Vercel itself sends X-Robots-Tag: noindex on preview URLs.
 // On non-production builds (VERCEL_ENV !== 'production') every page gets
@@ -34,14 +38,27 @@ const SKIP = new Set([
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// Regular price by default; data-launch-amount and the hidden launch line are for offer-launch.js.
 function renderPrice(price) {
   if (!price) return '';
   return [
-    '      <p class="offer-price"><span class="offer-amount">' + esc(formatUsd(price.launchPriceCents)) +
-      '</span><span class="offer-unit">one-time</span></p>',
-    '      <p class="offer-note">Launch price for the first ' + price.launchClientLimit +
+    '      <p class="offer-price"><span class="offer-amount" data-launch-amount="' + esc(formatUsd(price.launchPriceCents)) + '">' +
+      esc(formatUsd(price.regularPriceCents)) + '</span><span class="offer-unit">one-time</span></p>',
+    '      <p class="offer-note offer-launch-note" data-launch-note>Launch price for the first ' + price.launchClientLimit +
       ' clients, then&nbsp;' + esc(formatUsd(price.regularPriceCents)) + '</p>',
   ].join('\n');
+}
+
+function renderPrimary(cta) {
+  if (cta.kind === 'checkout') {
+    return [
+      '        <form class="offer-form" method="post" action="/api/create-checkout-session">',
+      '          <input type="hidden" name="offer" value="' + esc(cta.offer) + '">',
+      '          <button class="cta-button offer-button" type="submit">' + esc(cta.label) + '</button>',
+      '        </form>',
+    ].join('\n');
+  }
+  return '        <a class="cta-button offer-button" href="' + esc(cta.href) + '">' + esc(cta.label) + '</a>';
 }
 
 function renderExamples(offer) {
@@ -76,16 +93,19 @@ function renderCard(offer) {
     const hosting = offer.hosting.replace('{careMonthly}', formatUsd(offer.price.careMonthlyCents));
     lines.push('        <p class="offer-hosting">' + esc(hosting) + '</p>');
   }
-  // The fallback link sits above the button so both cards' buttons are the last
-  // element in the actions block and line up at the bottom.
+  // Both cards end with the button and then one small text link, so the buttons line up.
+  lines.push(renderPrimary(offer.cta));
   if (offer.fallback) {
     lines.push('        <a class="offer-fallback" href="' + esc(offer.fallback.href) + '">' + esc(offer.fallback.label) + '</a>');
   }
-  lines.push('        <a class="cta-button offer-button" href="' + esc(offer.cta.href) + '">' + esc(offer.cta.label) + '</a>');
   lines.push('      </div>');
   lines.push('    </article>');
   return lines.join('\n');
 }
+
+const inlineScript = (file) => fs.readFileSync(path.join(ROOT, 'scripts', file), 'utf8')
+  .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
+const offerLaunchSource = inlineScript('offer-launch.js');
 
 function renderCards() {
   return [
@@ -94,7 +114,14 @@ function renderCards() {
     OFFERS.map(renderCard).join('\n'),
     '  </div>',
     '</section>',
+    '<script id="offer-launch">\n' + offerLaunchSource + '\n</script>',
   ].join('\n');
+}
+
+function renderTermsPriceLine() {
+  const p = OFFERS.find((o) => o.id === 'website-rebuild').price;
+  return '<p class="rebuild-price-line">Website Rebuild is ' + esc(formatUsd(p.launchPriceCents)) + ' for the first ' +
+    p.launchClientLimit + ' clients, then ' + esc(formatUsd(p.regularPriceCents)) + '.</p>';
 }
 
 function renderTermsRebuild() {
@@ -128,8 +155,7 @@ function renderTermsRebuild() {
 }
 
 const BEACON_ID = 'visit-beacon';
-const beaconSource = fs.readFileSync(path.join(ROOT, 'scripts', 'visit-beacon.js'), 'utf8')
-  .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
+const beaconSource = inlineScript('visit-beacon.js');
 
 function injectBeacon(html, file) {
   const at = html.lastIndexOf('</body>');
@@ -170,6 +196,9 @@ for (const file of fs.readdirSync(OUT)) {
   if (html.includes('<!--OFFERS:cards-->')) {
     html = html.split('<!--OFFERS:cards-->').join(renderCards());
     rendered++;
+  }
+  if (html.includes('<!--OFFERS:terms-price-line-->')) {
+    html = html.split('<!--OFFERS:terms-price-line-->').join(renderTermsPriceLine());
   }
   if (html.includes('<!--OFFERS:terms-rebuild-->')) {
     html = html.split('<!--OFFERS:terms-rebuild-->').join(renderTermsRebuild());
