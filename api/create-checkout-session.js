@@ -11,10 +11,12 @@
 // checkout_start goes to the notifier in parallel with Stripe (no IP, no session ID). Never logs.
 
 const { REBUILD_CHECKOUT, OFFERS } = require('../config/offers.js');
+const { createRateLimiter } = require('./_lib/rate-limit.js');
 const { allowedOrigin, region, notify } = require('./_lib/forward.js');
 const { stripe, stripeConfigured } = require('./_lib/stripe.js');
 
 const MAX_BODY_BYTES = 1024;
+const isLimited = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
 // Whole Stripe sequence must finish well inside the function limit (10s on Hobby), so a slow
 // Stripe sends the buyer back to /pricing instead of a 504. Timeouts (status 0) are not retried.
 const STRIPE_BUDGET_MS = 7000;
@@ -115,6 +117,8 @@ module.exports = async (req, res) => {
   }
   const origin = allowedOrigin(req.headers.origin);
   if (!origin) return plain(res, 403, 'Please start checkout from omnixgenerational.com.');
+  // At most 5 checkout attempts per minute per IP (per instance), checked before any Stripe call.
+  if (isLimited(req)) return redirect(res, origin + '/pricing');
   let offer = null;
   try {
     offer = readOffer(req);

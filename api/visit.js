@@ -7,41 +7,18 @@
 // Every path answers 204 (the beacon never reads the response); the only exception is 405 for
 // non-POST requests. checkout_start is not accepted from browsers; only the checkout function sends it.
 
-const crypto = require('node:crypto');
 const { allowedOrigin, text, region, notify, notifierConfigured } = require('./_lib/forward.js');
+const { createRateLimiter } = require('./_lib/rate-limit.js');
 
 const BROWSER_EVENTS = ['pageview', 'booking_click'];
 const DEVICES = ['mobile', 'tablet', 'desktop'];
 
 const MAX_BODY_BYTES = 2048;
-const RATE_LIMIT = 30; // requests per window per IP, per function instance
-const RATE_WINDOW_MS = 60 * 1000;
-const RATE_MAX_KEYS = 5000;
 
 const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|curl|wget|python-requests|python-urllib|httpclient|okhttp|go-http-client|axios|node-fetch|postman|monitor|uptime|pingdom/i;
 
-const salt = crypto.randomBytes(16);
-const hits = new Map(); // hashed ip -> { start, count }
-
-function clientKey(req) {
-  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = fwd || String(req.headers['x-real-ip'] || '') || (req.socket && req.socket.remoteAddress) || '';
-  return crypto.createHash('sha256').update(salt).update(ip).digest('hex');
-}
-
-function overLimit(key, now) {
-  if (hits.size > RATE_MAX_KEYS) {
-    for (const [k, v] of hits) if (now - v.start >= RATE_WINDOW_MS) hits.delete(k);
-    if (hits.size > RATE_MAX_KEYS) hits.clear();
-  }
-  const entry = hits.get(key);
-  if (!entry || now - entry.start >= RATE_WINDOW_MS) {
-    hits.set(key, { start: now, count: 1 });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
-}
+// 30 requests per minute per IP, per function instance.
+const isLimited = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
 
 async function readBody(req) {
   const declared = Number(req.headers['content-length']);
@@ -91,7 +68,7 @@ async function record(req) {
   if (!notifierConfigured()) return;
   const ua = String(req.headers['user-agent'] || '');
   if (!ua || BOT_UA.test(ua)) return;
-  if (overLimit(clientKey(req), Date.now())) return;
+  if (isLimited(req)) return;
   const body = await readBody(req);
   const visit = body && cleanEvent(body);
   if (!visit) return;
