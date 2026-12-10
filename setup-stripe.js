@@ -1,11 +1,8 @@
 /**
  * Retired. Do not run this to create Stripe products.
  *
- * Checkout (api/create-checkout-session.js) uses inline price_data.
- * Prices are fixed in that file. Do not pass an amount from the browser.
- *   - Never Miss a Job: $500 setup + $197/month
- *   - Answer the Call: $350 setup + $97/month
- * Custom AI is not a Stripe product.
+ * Checkout (api/create-checkout-session.js) sells only the Website Rebuild, as inline price_data
+ * from config/offers.js, with the launch coupon created on demand. Nothing to set up here.
  * No Price IDs are invented here. STRIPE_SECRET_KEY is still required on Vercel.
  *
  * Phone, SMS, and AI usage are passed through at cost and are not a Stripe line item.
@@ -25,5 +22,5 @@
  * Custom AI has no price. Do not create a Stripe price for it.
  */
 
-console.error('setup-stripe.js does not create products. Checkout uses inline price_data for Never Miss a Job and Answer the Call.');
+console.error('setup-stripe.js does not create products. Checkout uses inline price_data from config/offers.js.');
 process.exit(1);

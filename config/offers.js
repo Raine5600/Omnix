@@ -27,7 +27,14 @@
  */
 
 /**
- * @typedef {Object} Cta
+ * A card's primary action: a link (book a call) or the Stripe checkout form.
+ * @typedef {{ kind: 'link', label: string, href: string }} LinkCta
+ * @typedef {{ kind: 'checkout', label: string, offer: string }} CheckoutCta
+ * @typedef {LinkCta | CheckoutCta} Cta
+ */
+
+/**
+ * @typedef {Object} Fallback
  * @property {string} label
  * @property {string} href
  */
@@ -38,19 +45,32 @@
  * @property {string} name
  * @property {string} outcome                One line under the title.
  * @property {string[]} points
- * @property {'quote'} pricing               Both lead offers are quote/contact only (no checkout).
+ * @property {'quote' | 'checkout'} pricing  quote = book a call; checkout = Stripe Checkout (Website Rebuild).
  * @property {RebuildPricing | null} price   Fixed display price, or null for unpriced.
  * @property {string | null} timing          Muted line under the points.
  * @property {string | null} hosting         Small muted line above the button.
  * @property {string | null} examplesLabel
  * @property {Example[]} examples
  * @property {Cta} cta                       The card's only button.
- * @property {Cta | null} fallback           Small text link under the button.
+ * @property {Fallback | null} fallback      Small text link under the button.
  */
 
 const BOOKING_URL = 'https://meetings-na2.hubspot.com/raine5600';
 const CONTACT_URL = '/contact';
 const CONTACT_EMAIL = 'contact@omnixgenerational.com';
+
+/**
+ * Stripe Checkout for the Website Rebuild (api/create-checkout-session.js).
+ * The charge is the Rebuild's regularPriceCents. The launch price is a Stripe coupon worth
+ * regular - launch, limited to launchClientLimit redemptions; checkout creates it if missing.
+ */
+const REBUILD_CHECKOUT = {
+  offer: 'website_rebuild',
+  offerId: 'website-rebuild',
+  productName: 'Website Rebuild',
+  currency: 'usd',
+  couponId: 'rebuild-first-10',
+};
 
 /** @type {Offer[]} */
 const OFFERS = [
@@ -78,7 +98,7 @@ const OFFERS = [
         line: 'Missed-call text-back, review requests after every job, and estimate follow-up.',
       },
     ],
-    cta: { label: 'Book a call', href: BOOKING_URL },
+    cta: { kind: 'link', label: 'Book a call', href: BOOKING_URL },
     fallback: { label: 'Or contact us', href: CONTACT_URL },
   },
   {
@@ -91,7 +111,7 @@ const OFFERS = [
       'Contact form that feeds HubSpot',
       '2 revision rounds',
     ],
-    pricing: 'quote',
+    pricing: 'checkout',
     price: {
       launchPriceCents: 29700,
       regularPriceCents: 39700,
@@ -104,8 +124,8 @@ const OFFERS = [
     hosting: 'Hosting: free handoff to your own Cloudflare, or Omnix Care at {careMonthly}/mo.',
     examplesLabel: null,
     examples: [],
-    cta: { label: 'Get a quote', href: CONTACT_URL },
-    fallback: null,
+    cta: { kind: 'checkout', label: 'Buy now', offer: REBUILD_CHECKOUT.offer },
+    fallback: { label: 'Book a call', href: BOOKING_URL },
   },
 ];
 
@@ -119,4 +139,4 @@ function formatUsd(cents) {
   return '$' + (cents % 100 === 0 ? String(dollars) : dollars.toFixed(2));
 }
 
-module.exports = { OFFERS, BOOKING_URL, CONTACT_URL, CONTACT_EMAIL, formatUsd };
+module.exports = { OFFERS, REBUILD_CHECKOUT, BOOKING_URL, CONTACT_URL, CONTACT_EMAIL, formatUsd };

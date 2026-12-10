@@ -45,14 +45,16 @@ for (const f of outFiles) {
       let ok = false;
       if (card === 'website-rebuild' && allowedCard.has(amount)) ok = true;
       if (inTerms && rel(f) === 'terms.html' && allowedTerms.has(amount)) ok = true;
-      hits.push({ file: rel(f), line: i + 1, amount, where: card ? 'card:' + card : inTerms ? 'terms-rebuild' : 'elsewhere', ok, text: line.trim().slice(0, 140) });
+      const priceLine = rel(f) === 'terms.html' && /class="rebuild-price-line"/.test(line);
+      if (priceLine && allowedCard.has(amount)) ok = true;
+      hits.push({ file: rel(f), line: i + 1, amount, where: card ? 'card:' + card : inTerms ? 'terms-rebuild' : /class="rebuild-price-line"/.test(line) ? 'terms-price-line' : 'elsewhere', ok, text: line.trim().slice(0, 140) });
     }
   });
 }
 for (const h of hits) console.log(`  ${h.ok ? 'ok  ' : 'BAD '} ${h.file}:${h.line} ${h.amount} [${h.where}] ${h.text}`);
 const bad = hits.filter((h) => !h.ok);
 const banned = hits.filter((h) => ['$350', '$97', '$500', '$197'].includes(h.amount));
-if (bad.length) fail(`${bad.length} disallowed $ hits`); else pass(`${hits.length} $ hits, all inside the Website Rebuild card or the /terms Rebuild section`);
+if (bad.length) fail(`${bad.length} disallowed $ hits`); else pass(`${hits.length} $ hits, all inside the Website Rebuild card, the /terms Rebuild section or its price sentence`);
 if (banned.length) fail('$350/$97/$500/$197 present'); else pass('$350, $97, $500, $197 absent');
 for (const f of pages) {
   const html = fs.readFileSync(f, 'utf8');
@@ -82,29 +84,43 @@ for (const f of [...repoFiles, ...outFiles]) {
 }
 if (!bBad) pass('no checkout.stripe.com / buy.stripe.com / pk_live / sk_ in repo or build');
 let stripeJs = 0;
+const CHECKOUT_FORM = '<form class="offer-form" method="post" action="/api/create-checkout-session">';
 for (const f of pages) {
-  const s = fs.readFileSync(f, 'utf8');
-  if (/checkout\.js|js\.stripe\.com|create-checkout-session|startPackageCheckout|startCoreCheckout/.test(s)) { stripeJs++; fail(`${rel(f)} loads or calls checkout`); }
+  // Remove the one allowed reference (the form inside the Website Rebuild card), then nothing may remain.
+  const s = fs.readFileSync(f, 'utf8').replace(/<article class="offer-card" data-offer="website-rebuild"[\s\S]*?<\/article>/g, (card) => card.split(CHECKOUT_FORM).join(''));
+  if (/checkout\.js|js\.stripe\.com|create-checkout-session|startPackageCheckout|startCoreCheckout/.test(s)) { stripeJs++; fail(`${rel(f)} loads or calls checkout outside the Website Rebuild form`); }
 }
-if (!stripeJs) pass('no page loads checkout.js or calls the checkout route');
+if (!stripeJs) pass('the only checkout reference is the Website Rebuild form posting to /api/create-checkout-session; no Stripe.js');
 
-// (c) offer buttons
+// (c) offer buttons: AI card -> one booking link, no checkout; Rebuild card -> one checkout form + Book a call link
 console.log('(c) offer buttons');
 let cBad = 0;
+let cCards = 0;
 for (const f of pages) {
   const s = fs.readFileSync(f, 'utf8');
   for (const card of s.match(/<article class="offer-card"[\s\S]*?<\/article>/g) || []) {
+    cCards++;
     const id = card.match(/data-offer="([^"]+)"/)[1];
-    const buttons = [...card.matchAll(/<a class="cta-button offer-button" href="([^"]+)">([^<]+)<\/a>/g)];
-    if (buttons.length !== 1) { cBad++; fail(`${rel(f)} ${id}: ${buttons.length} primary buttons`); continue; }
-    const href = buttons[0][1];
-    const ok = id === 'business-ai-integration' ? href === BOOKING_URL : href === CONTACT_URL;
-    if (!ok) { cBad++; fail(`${rel(f)} ${id}: button -> ${href}`); }
-    if (/<button/i.test(card) && id) { /* rows must not have buttons */ }
-    if ((card.match(/<button/gi) || []).length) { cBad++; fail(`${rel(f)} ${id}: contains a <button>`); }
+    const links = [...card.matchAll(/<a class="cta-button offer-button" href="([^"]+)">/g)].map((m) => m[1]);
+    const forms = card.match(/<form\b[\s\S]*?<\/form>/g) || [];
+    const buttons = (card.match(/<button\b/g) || []).length;
+    const where = rel(f) + ' ' + id;
+    if (id === 'business-ai-integration') {
+      if (links.length !== 1 || links[0] !== BOOKING_URL) { cBad++; fail(where + ': expected one button linking to the booking page'); }
+      if (forms.length || buttons || /checkout/i.test(card)) { cBad++; fail(where + ': has a checkout form or button'); }
+      if (/\$\s?\d/.test(card)) { cBad++; fail(where + ': shows a price'); }
+    } else if (id === 'website-rebuild') {
+      const form = forms[0] || '';
+      const ok = forms.length === 1 && links.length === 0 && buttons === 1 &&
+        form.startsWith(CHECKOUT_FORM) && /<input type="hidden" name="offer" value="website_rebuild">/.test(form) &&
+        /<button class="cta-button offer-button" type="submit">Buy now<\/button>/.test(form);
+      if (!ok) { cBad++; fail(where + ': expected one Buy now form posting offer=website_rebuild to /api/create-checkout-session'); }
+      if (!card.includes('<a class="offer-fallback" href="' + BOOKING_URL + '">Book a call</a>')) { cBad++; fail(where + ': missing the Book a call text link'); }
+      if (/get a quote/i.test(card)) { cBad++; fail(where + ': still says Get a quote'); }
+    } else { cBad++; fail(where + ': unknown offer card'); }
   }
 }
-if (!cBad) pass('each offer card has one button: AI Integration -> booking link, Website Rebuild -> /contact');
+if (!cBad) pass(cCards + ' cards: AI Integration -> one booking button, no checkout; Website Rebuild -> one Buy now form (offer=website_rebuild) + Book a call link');
 
 // (d) noindex meta: required on preview and local builds; production keeps the source robots tags
 console.log('(d) noindex meta in build');
@@ -196,6 +212,7 @@ const VENDORS = [
   { vendor: 'Font Awesome', host: /^cdnjs\.cloudflare\.com$|^use\.fontawesome\.com$|^kit\.fontawesome\.com$/ },
   { vendor: 'Google Fonts', host: /^fonts\.googleapis\.com$|^fonts\.gstatic\.com$/ },
   { vendor: 'Vercel', host: /(^|\.)vercel\.app$|(^|\.)vercel\.com$/ },
+  { vendor: 'Stripe', host: /(^|\.)stripe\.com$/ },
 ];
 const vendorOf = (host) => VENDORS.find((v) => v.host.test(host))?.vendor;
 const origins = new Map(); // host -> Set(files)
@@ -238,8 +255,8 @@ for (const row of table.match(/<tbody>[\s\S]*<\/tbody>/)?.[0].match(/<tr>[\s\S]*
   const first = (row.match(/<td>([\s\S]*?)<\/td>/)?.[1] || '').replace(/<[^>]+>/g, '').trim();
   const known = VENDORS.find((v) => first.toLowerCase().startsWith(v.vendor.toLowerCase()))?.vendor;
   if (known && !usedVendors.has(known)) {
-    // Hosting is a server-side provider, so it never appears as a browser request.
-    if (known === 'Vercel') console.log(`  note: privacy names ${known} (hosting); not a browser-loaded origin`);
+    // Hosting and Stripe (reached by a server redirect to its hosted checkout) are never loaded by our HTML.
+    if (known === 'Vercel' || known === 'Stripe') console.log(`  note: privacy names ${known}; not a browser-loaded origin`);
     else jFail(`privacy names ${known}, but the built pages do not load or post to it`);
   }
 }
@@ -268,6 +285,40 @@ if (/cookie|localStorage|sessionStorage|indexedDB/i.test(beaconSrc)) fail('visit
 else pass('visit beacon uses no cookies or browser storage');
 if (/console\./.test(fs.readFileSync(path.join(ROOT, 'api/visit.js'), 'utf8'))) fail('api/visit.js calls console.*');
 else pass('api/visit.js does not log');
+
+// (l) launch price: pages ship the regular price; only offer-launch.js may swap in the launch price
+console.log('(l) launch price default');
+{
+  const { OFFERS: offers, formatUsd: usd } = require('../config/offers.js');
+  const p = offers.find((o) => o.id === 'website-rebuild').price;
+  const regular = usd(p.regularPriceCents);
+  const launch = usd(p.launchPriceCents);
+  const pricing = fs.readFileSync(path.join(OUT, 'pricing.html'), 'utf8');
+  const card = pricing.match(/<article class="offer-card" data-offer="website-rebuild"[\s\S]*?<\/article>/)?.[0] || '';
+  const amount = card.match(/<span class="offer-amount" data-launch-amount="([^"]+)">([^<]+)<\/span>/);
+  const shown = card.replace(/data-launch-amount="[^"]*"/g, '');
+  if (amount && amount[2] === regular && amount[1] === launch) pass('/pricing Rebuild card shows ' + regular + ' by default');
+  else fail('/pricing Rebuild card default price is not ' + regular);
+  if (shown.includes(launch)) fail('/pricing Rebuild card shows ' + launch + ' in its HTML');
+  else pass(launch + ' appears on /pricing only as the swap value');
+  if (/<p class="offer-note offer-launch-note" data-launch-note>/.test(card)) pass('launch line is in the layout (hidden by CSS until confirmed)');
+  else fail('/pricing Rebuild card is missing the hidden launch line');
+  let lBad = 0;
+  for (const f of pages) {
+    const s = fs.readFileSync(f, 'utf8');
+    const want = s.includes('data-launch-amount=') ? 1 : 0;
+    const n = (s.match(/<script id="offer-launch">/g) || []).length;
+    if (n !== want) { lBad++; fail(rel(f) + ': ' + n + ' launch-price scripts, expected ' + want); }
+  }
+  if (!lBad) pass('every page with offer cards has the launch-price script exactly once');
+}
+
+console.log('(m) hidden attribute wins over component CSS');
+{
+  const success = fs.readFileSync(path.join(OUT, 'success.html'), 'utf8');
+  if (/\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/.test(success)) pass('success.html forces [hidden] to display:none');
+  else fail('success.html is missing [hidden] { display: none !important; }');
+}
 
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);
