@@ -1,7 +1,7 @@
 // Renders the offer cards and the /terms "Website Rebuild" section from
 // config/offers.js into the pages, and writes the result to the build output.
 //
-//   node scripts/build.mjs            -> writes ./public (VERCEL_ENV decides noindex)
+//   node scripts/build.mjs            -> writes ./public (VERCEL_ENV decides noindex and the visit beacon)
 //
 // Placeholders in the source HTML:
 //   <!--OFFERS:cards-->          the two lead offer cards
@@ -11,6 +11,10 @@
 // On non-production builds (VERCEL_ENV !== 'production') every page gets
 // <meta name="robots" content="noindex">. Production builds keep the source
 // robots tags unchanged.
+//
+// Visit beacon: production builds only (VERCEL_ENV=production) inline scripts/visit-beacon.js before
+// </body> on every page. Preview and local builds get none, so they never report visits. To test the
+// beacon locally: VERCEL_ENV=production node scripts/build.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -123,6 +127,16 @@ function renderTermsRebuild() {
   ].join('\n');
 }
 
+const BEACON_ID = 'visit-beacon';
+const beaconSource = fs.readFileSync(path.join(ROOT, 'scripts', 'visit-beacon.js'), 'utf8')
+  .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
+
+function injectBeacon(html, file) {
+  const at = html.lastIndexOf('</body>');
+  if (at === -1) throw new Error('No </body> to inject the visit beacon into: ' + file);
+  return html.slice(0, at) + '<script id="' + BEACON_ID + '">\n' + beaconSource + '\n</script>\n' + html.slice(at);
+}
+
 const NOINDEX_META = '<meta name="robots" content="noindex">';
 
 function applyNoindex(html) {
@@ -161,6 +175,7 @@ for (const file of fs.readdirSync(OUT)) {
     html = html.split('<!--OFFERS:terms-rebuild-->').join(renderTermsRebuild());
   }
   if (!isProduction) html = applyNoindex(html);
+  else html = injectBeacon(html, file);
   fs.writeFileSync(full, html);
 }
 
@@ -184,4 +199,4 @@ if (placeholders.length) {
   if (isProduction) process.exit(1);
 }
 
-console.log(`build: wrote public/ (${rendered} pages with offer cards, noindex=${!isProduction}, VERCEL_ENV=${process.env.VERCEL_ENV || 'unset'})`);
+console.log(`build: wrote public/ (${rendered} pages with offer cards, noindex=${!isProduction}, beacon=${isProduction}, VERCEL_ENV=${process.env.VERCEL_ENV || 'unset'})`);

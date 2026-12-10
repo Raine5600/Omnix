@@ -245,5 +245,29 @@ for (const row of table.match(/<tbody>[\s\S]*<\/tbody>/)?.[0].match(/<tr>[\s\S]*
 }
 if (!jBad) pass('privacy vendor list matches the built pages');
 
+// (k) visit beacon: production pages only, exactly once; no webhook env names or values in public/
+console.log('(k) visit beacon and webhook secrecy');
+const isProd = process.env.VERCEL_ENV === 'production';
+let kBad = 0;
+for (const f of pages) {
+  const n = (fs.readFileSync(f, 'utf8').match(/<script id="visit-beacon">/g) || []).length;
+  if (n !== (isProd ? 1 : 0)) { kBad++; fail(`${rel(f)} has ${n} visit beacon(s), expected ${isProd ? 1 : 0}`); }
+}
+if (!kBad) pass(isProd ? `all ${pages.length} pages have the visit beacon exactly once` : 'no page has the visit beacon (non-production build)');
+const secretNeedles = ['OMNIX_VISIT'];
+if (process.env.OMNIX_VISIT_WEBHOOK_URL) secretNeedles.push(process.env.OMNIX_VISIT_WEBHOOK_URL);
+if (process.env.OMNIX_VISIT_WEBHOOK_SECRET) secretNeedles.push(process.env.OMNIX_VISIT_WEBHOOK_SECRET);
+const secretHits = walk(OUT).filter((f) => {
+  const buf = fs.readFileSync(f).toString('latin1');
+  return secretNeedles.some((n) => buf.includes(n));
+}).map(rel);
+if (secretHits.length) fail('webhook env name or value in public/: ' + secretHits.join(', '));
+else pass('no OMNIX_VISIT name or webhook value anywhere in public/');
+const beaconSrc = fs.readFileSync(path.join(ROOT, 'scripts/visit-beacon.js'), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+if (/cookie|localStorage|sessionStorage|indexedDB/i.test(beaconSrc)) fail('visit beacon touches cookies or browser storage');
+else pass('visit beacon uses no cookies or browser storage');
+if (/console\./.test(fs.readFileSync(path.join(ROOT, 'api/visit.js'), 'utf8'))) fail('api/visit.js calls console.*');
+else pass('api/visit.js does not log');
+
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);
