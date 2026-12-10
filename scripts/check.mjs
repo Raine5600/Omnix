@@ -313,5 +313,12 @@ console.log('(l) launch price default');
   if (!lBad) pass('every page with offer cards has the launch-price script exactly once');
 }
 
+console.log('(m) hidden attribute wins over component CSS');
+{
+  const success = fs.readFileSync(path.join(OUT, 'success.html'), 'utf8');
+  if (/\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/.test(success)) pass('success.html forces [hidden] to display:none');
+  else fail('success.html is missing [hidden] { display: none !important; }');
+}
+
 console.log(failures ? `\nRESULT: ${failures} failure(s)` : '\nRESULT: all checks passed');
 process.exit(failures ? 1 : 0);
